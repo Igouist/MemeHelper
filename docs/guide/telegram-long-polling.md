@@ -57,6 +57,8 @@ await bot.ReceiveAsync(HandleUpdateAsync, HandleErrorAsync, new ReceiverOptions
 
 **3. 迴圈不能因為一次失敗就死掉。** 斷網、Telegram 短暫故障都會讓 `getUpdates` 拋例外。`TelegramPollingService` 做兩層保護：單次失敗退避 5 秒再試；整個 `ReceiveAsync` 中斷（例如開機時網路還沒好）則等 10 秒重新開始，而且不影響同一個程序裡的 HTTP 後台。
 
+連線偶爾會在途中被悄悄斷掉（Docker 改 iptables、Wi-Fi 不穩），那次請求要等滿 100 秒才逾時，下一輪就好了。所以網路層面的失敗連續 1、2 次只記 Warning，第 3 次才記 Error；Telegram 回的錯誤（401、409）一律直接記 Error。
+
 ## 延伸閱讀
 
 - [Telegram Bot API：getUpdates](https://core.telegram.org/bots/api#getupdates)

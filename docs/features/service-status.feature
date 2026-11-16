@@ -27,3 +27,19 @@
     假設 沒有設定 Backup:Directory
     當 我取得 /api/status
     那麼 lastBackupAt 為 null
+
+  場景: polling 偶爾逾時一次只記警告
+    假設 一次 getUpdates 因為連線被悄悄斷掉而逾時
+    那麼 log 記一筆 Warning，不記 Error
+
+  場景: polling 連續失敗三次記錯誤
+    假設 getUpdates 因為網路問題連續失敗三次
+    那麼 第三次記一筆 Error
+
+  場景: 中間成功過一次就重新計算連續失敗
+    假設 getUpdates 失敗兩次、成功一次、再失敗兩次
+    那麼 log 只有 Warning，沒有 Error
+
+  場景: Telegram 回錯誤時直接記錯誤
+    假設 getUpdates 收到 Telegram 回的 409（另一個程序在 polling）
+    那麼 第一次就記一筆 Error

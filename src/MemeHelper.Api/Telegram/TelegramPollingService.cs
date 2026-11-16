@@ -12,6 +12,7 @@ namespace MemeHelper.Api.Telegram;
 public sealed class TelegramPollingService(
     ITelegramBotClient bot,
     MemeBotHandler handler,
+    PollingHealth health,
     TimeProvider clock,
     ILogger<TelegramPollingService> logger) : BackgroundService
 {
@@ -20,6 +21,13 @@ public sealed class TelegramPollingService(
 
     /// <summary>單次 getUpdates 失敗後的退避。Telegram.Bot 失敗後會立刻重試（實測約 0.2 秒一次），斷網時要自己放慢。</summary>
     private static readonly TimeSpan ErrorBackoff = TimeSpan.FromSeconds(5);
+
+    /// <summary>網路層面的失敗連續到這個次數才記 Error，之前只記 Warning。</summary>
+    private const int TransientErrorThreshold = 3;
+
+    // HandleErrorAsync 只會從 polling 迴圈依序呼叫，不必上鎖。
+    private int consecutiveFailures;
+    private DateTimeOffset? successSeenAtLastFailure;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -80,7 +88,29 @@ public sealed class TelegramPollingService(
 
     private async Task HandleErrorAsync(ITelegramBotClient _, Exception exception, CancellationToken ct)
     {
-        logger.LogError(exception, "Telegram polling 發生錯誤");
+        // 失敗之間只要成功過一次（PollingHealth 的時間變了）就重新計算。
+        var lastSuccess = health.LastSuccessAt;
+        if (lastSuccess != successSeenAtLastFailure)
+        {
+            consecutiveFailures = 0;
+            successSeenAtLastFailure = lastSuccess;
+        }
+
+        consecutiveFailures++;
+
+        // 連線被悄悄斷掉時那次 getUpdates 會等滿 HttpClient.Timeout 才逾時，偶爾一次是正常的，
+        // 記一行 Warning 就好。Telegram 回的錯誤（ApiRequestException，例如 401、409）不會自己好，直接記 Error。
+        if (exception is RequestException and not ApiRequestException && consecutiveFailures < TransientErrorThreshold)
+        {
+            logger.LogWarning(
+                "Telegram polling 暫時失敗（連續第 {Count} 次），{Delay} 秒後重試：{Reason}",
+                consecutiveFailures, ErrorBackoff.TotalSeconds, exception.Message);
+        }
+        else
+        {
+            logger.LogError(exception, "Telegram polling 發生錯誤（連續第 {Count} 次）", consecutiveFailures);
+        }
+
         if (exception is RequestException)
         {
             await Task.Delay(ErrorBackoff, clock, ct);

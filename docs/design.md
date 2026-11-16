@@ -143,6 +143,12 @@
 - `lastPollingSuccessAt`：最後一次 `getUpdates` 成功的時間。閒置時每 90 秒也會成功一次，所以這個時間超過幾分鐘沒動就是 polling 斷了。啟動後還沒成功過為 null。
 - `lastBackupAt`：最新一份資料庫快照的時間；沒設定備份為 null。
 
+Polling 錯誤的 log 等級：連線被路由器、Docker 改 iptables 或 Wi-Fi 悄悄斷掉時，那一次 `getUpdates` 會等滿 100 秒才逾時，偶爾一次是正常的，下一輪就恢復。
+
+- 網路層面的失敗（逾時、連不上）連續 1、2 次記 Warning，一行原因、不附 stack trace。
+- 連續第 3 次起記 Error，附完整例外。中間只要成功一次就重新計算。
+- Telegram 回了錯誤（401 token 無效、409 另一個程序在 polling 等）一律直接記 Error，這類不會自己好。
+
 ## 6. 技術決策
 
 每項的理由與放棄的替代方案見 `docs/adr/`。
