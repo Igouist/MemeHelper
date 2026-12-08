@@ -51,6 +51,20 @@ public sealed class UploadMemeTests : IDisposable
     }
 
     [Fact]
+    public async Task Upload_內容已存在且沒填關鍵字_應回傳409而非400()
+    {
+        var existing = await client.UploadOkAsync(SampleImages.Png(), "meme.png", "六點", Ct);
+
+        var response = await client.UploadAsync(SampleImages.Png(), "again.png", "", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Ct);
+        problem!.Extensions["existingId"]!.ToString().Should().Be(existing.Id.ToString(CultureInfo.InvariantCulture));
+        var all = await client.Http.GetFromJsonAsync<List<Meme>>("/api/memes", Ct);
+        all.Should().HaveCount(1);
+    }
+
+    [Fact]
     public async Task Upload_關鍵字含空白與重複_應正規化()
     {
         var meme = await client.UploadOkAsync(SampleImages.Jpg(), "meme.jpg", " 下班 ,,下班,Hello,hello", Ct);

@@ -7,6 +7,7 @@
 - [快速上手](docs/guide/getting-started.md)：建 bot、填設定、回第一張圖。
 - [Telegram 怎麼收到訊息](docs/guide/telegram-long-polling.md)：long polling 是什麼、為什麼選它、會踩的坑。
 - [專案架構](docs/guide/architecture.md)：程式怎麼分、一次查詢經過哪些東西、想改東西從哪下手。
+- [用 agent 批次匯入](docs/guide/agent-import.md)：agent 看圖草擬關鍵字，人審過再上傳。
 
 更深的文件：[需求與設計](docs/design.md)、[使用場景](docs/features/)、[決策紀錄](docs/adr/)。
 
@@ -116,3 +117,5 @@ curl -F "file=@/path/to/meme.png" -F "keywords=六點,下班,蟹老闆" http://l
 ```
 
 只收 jpg、png，單檔 10 MB 以內。內容已經收過的圖回 409，回應的 `existingId` 是既有編號。
+
+想讓本機的 agent 看圖草擬關鍵字，照[用 agent 批次匯入](docs/guide/agent-import.md)做。
